@@ -49,12 +49,12 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .item.glow svg,.item.glow img{animation:pop .6s ease-out}
 .item.glow{filter:drop-shadow(0 0 18px rgba(255,255,255,.85))}
 @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
-.btns{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:14px;min-height:72px}
-.big{background:var(--gold);color:#3a2a00;border-radius:22px;padding:14px 36px;font-size:clamp(24px,3.4vw,40px);box-shadow:0 6px 0 #c99a2c;min-height:64px}
+.btns{display:flex;flex-wrap:nowrap;gap:clamp(8px,2.5vw,14px);justify-content:center;margin-top:14px;min-height:72px}
+.big{background:var(--gold);color:#3a2a00;border-radius:22px;padding:14px clamp(16px,4vw,36px);font-size:clamp(20px,5vw,40px);box-shadow:0 6px 0 #c99a2c;min-height:64px}
 .big:active{transform:translateY(4px);box-shadow:0 2px 0 #c99a2c}
 .big.alt{background:#fff;color:var(--night);box-shadow:0 6px 0 #9fb6d6}
 /* start / end */
-.screen{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:18px;text-align:center;padding:20px;
+.screen{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:18px;text-align:center;padding:20px clamp(12px,3vw,20px);
   background:radial-gradient(ellipse at 50% 0%,#24407a 0%,var(--night) 45%,var(--night2) 100%)}
 .screen[hidden]{display:none}
 .sub{color:var(--soft);font-size:clamp(20px,2.6vw,32px);margin:0}
@@ -62,12 +62,21 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .title b{color:var(--gold);font-weight:400}
 .hero{display:flex;align-items:flex-end;gap:10px;height:min(clamp(110px,20vh,190px),26vw)}
 .hero svg,.hero img{height:100%;width:auto}
-.levels{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.lv{background:rgba(255,255,255,.14);color:#fff;border-radius:16px;padding:10px 18px;font-size:clamp(18px,2.2vw,26px);min-height:52px;line-height:1.15}
+.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1.6vw,10px);width:min(100%,560px)}
+.lv{background:rgba(255,255,255,.14);color:#fff;border-radius:16px;padding:10px 2px;font-size:clamp(15px,4vw,26px);min-height:52px;line-height:1.15}
 .lv small{display:block;font-size:.62em;color:var(--soft)}
 .lv:hover{background:rgba(255,255,255,.26)}
 .hint{color:var(--soft);font-size:clamp(15px,1.7vw,20px);margin:0}
 @media (max-width:780px){header h1{display:none}}
+.small .ic{display:none}
+.small.off .ic{opacity:.45;text-decoration:line-through}
+@media (max-width:600px){
+  .small .tx{display:none}.small .ic{display:inline;font-size:20px;line-height:1}
+  .small{padding:6px;min-width:44px}
+  .tools{gap:6px}
+  .chip{padding:4px 12px}
+}
+@media (max-width:420px){.dots{display:none}}
 .touch{display:none}
 @media (hover:none) and (pointer:coarse){.keys{display:none}.touch{display:inline}}
 @media (max-height:520px){
@@ -91,9 +100,9 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <span class="chip" id="lvChip">1단계</span>
     <div class="dots" id="dots"></div>
     <div class="tools">
-      <button class="small" id="musicBtn">음악 끄기</button>
-      <button class="small" id="soundBtn">소리 끄기</button>
-      <button class="small" id="homeBtn">처음으로</button>
+      <button class="small" id="musicBtn" aria-label="음악 끄기"><span class="ic">🎵</span><span class="tx">음악 끄기</span></button>
+      <button class="small" id="soundBtn" aria-label="소리 끄기"><span class="ic">🔔</span><span class="tx">소리 끄기</span></button>
+      <button class="small" id="homeBtn" aria-label="처음으로"><span class="ic">🏠</span><span class="tx">처음으로</span></button>
     </div>
   </header>
   <main>
@@ -190,7 +199,9 @@ const SONG=(()=>{const ev=[];let b=0;
     ev.push([m*4+k,'bass',hz(n,'CDE'.includes(n)?3:2),.6,k%2?.45:.6]);
     ev.push([m*4+k,'jingle',0,0,.11]);ev.push([m*4+k+.5,'jingle',0,0,.07])}});
   ev.sort((a,c)=>a[0]-c[0]);return{ev,len:b}})();
-function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}return ac}
+let silentEl=null;
+function unlockEl(){try{if(!silentEl){silentEl=new Audio('data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA');silentEl.loop=true;silentEl.setAttribute('playsinline','')}if(silentEl.paused&&!document.hidden){const p=silentEl.play();if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
+function audio(){try{if(!ac&&navigator.audioSession){try{navigator.audioSession.type='playback'}catch(e){}}ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}return ac}
 function env(t,v,dec,dur){const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);
   g.gain.setTargetAtTime(0,t+.004,1/dec);g.gain.setTargetAtTime(0,t+dur,.012);g.connect(mGain);return g}
 function playEv([,kind,f,d,v],t){
@@ -221,9 +232,9 @@ function stopMusic(){
   g.gain.linearRampToValueAtTime(0,ac.currentTime+.3);setTimeout(()=>g.disconnect(),500);
 }
 /* 브라우저는 저절로 소리를 못 내게 하므로, 처음 누를 때 음악 시작 */
-const firstTouch=()=>{audio();startMusic()};
-document.addEventListener('pointerdown',firstTouch);document.addEventListener('keydown',firstTouch);
-document.addEventListener('visibilitychange',()=>{if(!ac)return;document.hidden?ac.suspend():ac.resume()});
+const firstTouch=()=>{unlockEl();audio();startMusic()};
+['pointerdown','pointerup','touchend','click','keydown'].forEach(t=>document.addEventListener(t,firstTouch));
+document.addEventListener('visibilitychange',()=>{if(silentEl){document.hidden?silentEl.pause():unlockEl()}if(!ac)return;document.hidden?ac.suspend():ac.resume()});
 
 /* ---------- 화면 요소 ---------- */
 const $=id=>document.getElementById(id);
@@ -362,8 +373,9 @@ $('levels').innerHTML=LEVELS.map((L,i)=>`<button class="lv" data-i="${i}">${i+1}
 $('levels').onclick=e=>{const b=e.target.closest('.lv');if(!b)return;setQ(+b.dataset.i*PER);results=[];round()};
 $('startBtn').onclick=()=>{setQ(0);results=[];round()};
 $('againBtn').onclick=home;$('homeBtn').onclick=home;
-$('musicBtn').onclick=e=>{e.stopPropagation();musicOn=!musicOn;$('musicBtn').textContent=musicOn?'음악 끄기':'음악 켜기';musicOn?startMusic():stopMusic()};
-$('soundBtn').onclick=()=>{soundOn=!soundOn;$('soundBtn').textContent=soundOn?'소리 끄기':'소리 켜기'};
+function setTool(id,on,a,b){const el=$(id),t=on?a:b;el.querySelector('.tx').textContent=t;el.setAttribute('aria-label',t);el.classList.toggle('off',!on)}
+$('musicBtn').onclick=e=>{e.stopPropagation();musicOn=!musicOn;setTool('musicBtn',musicOn,'음악 끄기','음악 켜기');musicOn?startMusic():stopMusic()};
+$('soundBtn').onclick=()=>{soundOn=!soundOn;setTool('soundBtn',soundOn,'소리 끄기','소리 켜기')};
 document.addEventListener('keydown',e=>{
   if(/^[1-9]$/.test(e.key))pickByNumber(+e.key);
   else if((e.key==='Enter'||e.key===' ')&&state==='reveal'){const b=btns.querySelector('.big:not(.alt)');if(b){e.preventDefault();b.click()}}
