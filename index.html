@@ -20,14 +20,17 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .flake{position:absolute;top:-10px;border-radius:50%;background:#fff;opacity:.8;animation:fall linear infinite}
 @keyframes fall{to{transform:translate(var(--dx),105vh)}}
 .app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:12px;padding:14px 20px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:clamp(8px,1.4vw,14px) clamp(10px,2vw,20px)}
+header h1,.chip,.small,.big,.lv{white-space:nowrap}
+header>*{flex-shrink:0}
+.tools{display:flex;gap:8px;margin-left:auto}
 header h1{margin:0;font-size:clamp(18px,2.4vw,28px);font-weight:400;color:var(--soft)}
 .chip{background:var(--gold);color:#3a2a00;border-radius:999px;padding:4px 16px;font-size:clamp(16px,2vw,24px)}
-.dots{display:flex;gap:8px;margin-left:4px}
-.dot{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.25)}
+.dots{display:flex;gap:clamp(4px,.6vw,8px);margin-left:4px}
+.dot{width:clamp(9px,1.2vw,14px);height:clamp(9px,1.2vw,14px);border-radius:50%;background:rgba(255,255,255,.25)}
 .dot.ok{background:var(--green)}.dot.no{background:#ff8a8a}.dot.now{outline:3px solid var(--gold)}
 .sp{flex:1}
-.small{background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:8px 16px;font-size:clamp(14px,1.6vw,20px);min-height:44px}
+.small{background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:6px clamp(10px,1.4vw,16px);font-size:clamp(14px,1.6vw,20px);min-height:44px}
 .small:hover{background:rgba(255,255,255,.24)}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px 16px}
 .msg{min-height:3.4em;font-size:clamp(28px,5vw,60px);line-height:1.15;text-align:center;text-shadow:0 3px 0 rgba(0,0,0,.25);margin:4px 0 8px}
@@ -64,6 +67,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .lv small{display:block;font-size:.62em;color:var(--soft)}
 .lv:hover{background:rgba(255,255,255,.26)}
 .hint{color:var(--soft);font-size:clamp(15px,1.7vw,20px);margin:0}
+@media (max-width:780px){header h1{display:none}}
 @media (prefers-reduced-motion:reduce){.flake{display:none}}
 </style>
 </head>
@@ -74,9 +78,11 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <h1>겨울 기억력 게임 2탄</h1>
     <span class="chip" id="lvChip">1단계</span>
     <div class="dots" id="dots"></div>
-    <span class="sp"></span>
-    <button class="small" id="soundBtn">소리 끄기</button>
-    <button class="small" id="homeBtn">처음으로</button>
+    <div class="tools">
+      <button class="small" id="musicBtn">음악 끄기</button>
+      <button class="small" id="soundBtn">소리 끄기</button>
+      <button class="small" id="homeBtn">처음으로</button>
+    </div>
   </header>
   <main>
     <div class="msg" id="msg"></div>
@@ -155,11 +161,63 @@ const sfx={
  lift:()=>tone(300,.15,'sine',.1,0,600)
 };
 
+
+/* ---------- 배경음악: 징글벨 (브라우저에서 직접 연주) ---------- */
+let musicOn=true,musicPlaying=false,mGain=null,mTimer=null,mNext=0,mIdx=0,noiseBuf=null;
+const BPM=200,BEAT=60/BPM,MVOL=.07; /* 효과음보다 작게 */
+const NT={C:0,D:2,E:4,F:5,G:7,A:9,B:11},hz=(n,o)=>440*2**((NT[n]+12*(o+1)-69)/12);
+const parseMel=s=>s.split('|').filter(Boolean).map(p=>{const[a,b]=p.split(' ');return[a[0],+a.slice(1),+b]});
+const MEL=parseMel("G4 1|E5 1|D5 1|C5 1|G4 3|G4 .5|G4 .5|G4 1|E5 1|D5 1|C5 1|A4 4|A4 1|F5 1|E5 1|D5 1|B4 4|G5 1|G5 1|F5 1|D5 1|E5 4|G4 1|E5 1|D5 1|C5 1|G4 4|G4 1|E5 1|D5 1|C5 1|A4 3|A4 1|A4 1|F5 1|E5 1|D5 1|G5 1|G5 1|G5 1|G5 1|A5 1|G5 1|F5 1|D5 1|C5 2|G5 2|"
+ +"E5 1|E5 1|E5 2|E5 1|E5 1|E5 2|E5 1|G5 1|C5 1.5|D5 .5|E5 4|F5 1|F5 1|F5 1.5|F5 .5|F5 1|E5 1|E5 1|E5 .5|E5 .5|E5 1|D5 1|D5 1|E5 1|D5 2|G5 2|"
+ +"E5 1|E5 1|E5 2|E5 1|E5 1|E5 2|E5 1|G5 1|C5 1.5|D5 .5|E5 4|F5 1|F5 1|F5 1.5|F5 .5|F5 1|E5 1|E5 1|E5 .5|E5 .5|G5 1|G5 1|F5 1|D5 1|C5 4");
+const CH=[..."CCCFFGGCCCCFFGGC",..."CCFCFCDGCCFCFCGC"],FIFTH={C:'G',F:'C',G:'D',D:'A'};
+/* 한 곡의 모든 소리를 [박, 종류, 높이, 길이(박), 세기]로 미리 만들어 둠 */
+const SONG=(()=>{const ev=[];let b=0;
+  MEL.forEach(([n,o,d])=>{ev.push([b,'bell',hz(n,o),d,.5]);b+=d});
+  CH.forEach((r,m)=>{for(let k=0;k<4;k++){const n=k%2?FIFTH[r]:r;
+    ev.push([m*4+k,'bass',hz(n,'CDE'.includes(n)?3:2),.6,k%2?.45:.6]);
+    ev.push([m*4+k,'jingle',0,0,.11]);ev.push([m*4+k+.5,'jingle',0,0,.07])}});
+  ev.sort((a,c)=>a[0]-c[0]);return{ev,len:b}})();
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}return ac}
+function env(t,v,dec,dur){const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);
+  g.gain.setTargetAtTime(0,t+.004,1/dec);g.gain.setTargetAtTime(0,t+dur,.012);g.connect(mGain);return g}
+function playEv([,kind,f,d,v],t){
+  if(kind==='bell'){const dur=Math.max(d*BEAT*.95,.08),g=env(t,v,6.5,dur);
+    [['sine',f,1],['triangle',f,.45],['sine',f*2,.3]].forEach(([ty,fr,a])=>{const o=ac.createOscillator(),og=ac.createGain();
+      o.type=ty;o.frequency.value=fr;og.gain.value=a;o.connect(og).connect(g);o.start(t);o.stop(t+dur+.12)})}
+  else if(kind==='bass'){const dur=d*BEAT,g=env(t,v,5,dur),o=ac.createOscillator();o.frequency.value=f;o.connect(g);o.start(t);o.stop(t+dur+.12)}
+  else{if(!noiseBuf){const n=Math.floor(ac.sampleRate*.12);noiseBuf=ac.createBuffer(1,n,ac.sampleRate);const c=noiseBuf.getChannelData(0);
+      let p=0;for(let i=0;i<n;i++){const x=Math.random()*2-1;c[i]=(x-p)*Math.exp(-i/ac.sampleRate*28);p=x}}
+    const s=ac.createBufferSource(),g=ac.createGain(),hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=5000;
+    s.buffer=noiseBuf;g.gain.value=v*1.6;s.connect(hp).connect(g).connect(mGain);s.start(t)}
+}
+function musicTick(){ /* 0.5초 앞까지 차례로 예약 */
+  const ev=SONG.ev;
+  while(true){const e=ev[mIdx],t=mNext+e[0]*BEAT;if(t>ac.currentTime+.5)break;
+    if(t>=ac.currentTime-.05)playEv(e,t);
+    if(++mIdx>=ev.length){mIdx=0;mNext+=SONG.len*BEAT}}
+}
+function startMusic(){
+  if(musicPlaying||!musicOn||!audio())return;
+  musicPlaying=true;mGain=ac.createGain();mGain.connect(ac.destination);
+  mGain.gain.setValueAtTime(0,ac.currentTime);mGain.gain.linearRampToValueAtTime(MVOL,ac.currentTime+.6);
+  mNext=ac.currentTime+.1;mIdx=0;musicTick();mTimer=setInterval(musicTick,100);
+}
+function stopMusic(){
+  if(!musicPlaying)return;musicPlaying=false;clearInterval(mTimer);
+  const g=mGain;g.gain.cancelScheduledValues(ac.currentTime);g.gain.setValueAtTime(g.gain.value,ac.currentTime);
+  g.gain.linearRampToValueAtTime(0,ac.currentTime+.3);setTimeout(()=>g.disconnect(),500);
+}
+/* 브라우저는 저절로 소리를 못 내게 하므로, 처음 누를 때 음악 시작 */
+const firstTouch=()=>{audio();startMusic()};
+document.addEventListener('pointerdown',firstTouch);document.addEventListener('keydown',firstTouch);
+document.addEventListener('visibilitychange',()=>{if(!ac)return;document.hidden?ac.suspend():ac.resume()});
+
 /* ---------- 화면 요소 ---------- */
 const $=id=>document.getElementById(id);
 const stage=$('stage'),msg=$('msg'),btns=$('btns');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const PER=2,QN=LEVELS.length*PER;
+const PER=5,QN=LEVELS.length*PER;
 const setQ=n=>{q=n;lv=Math.floor(n/PER)};
 let cups=[],item=null,target=0,lv=0,q=0,results=[],busy=false,state='idle',runId=0;
 let geo={w:0,h:0,base:0,lift:0,xs:[]};
@@ -213,7 +271,7 @@ async function swap(a,b,ms){
 }
 
 function drawDots(){
-  $('dots').innerHTML=[...Array(QN)].map((_,i)=>`<span class="dot ${results[i]===true?'ok':results[i]===false?'no':''} ${i===q?'now':''}"></span>`).join('');
+  $('dots').innerHTML=[...Array(PER)].map((_,j)=>lv*PER+j).map(i=>`<span class="dot ${results[i]===true?'ok':results[i]===false?'no':''} ${i===q?'now':''}"></span>`).join('');
   $('lvChip').textContent=(lv+1)+'단계 · '+(q%PER+1)+'번째';
 }
 
@@ -224,7 +282,7 @@ async function round(){
   drawDots();build();
   const L=LEVELS[lv],it=ITEMS[q%ITEMS.length];
   item.style.opacity=1;
-  say(q%PER===0?`${lv+1}단계<br>컵 <b>${L.cups}개</b>`:`${lv+1}단계<br><b>한 번 더!</b>`);
+  say(q%PER===0?`${lv+1}단계<br>컵 <b>${L.cups}개</b>`:`${lv+1}단계<br><b>${q%PER+1}번째</b> 문제`);
   await sleep(1100);if(!alive())return;
   say(`<b>${it.su}</b><br>숨어 있어요!<br>잘 보세요!`);
   sfx.lift();await Promise.all(cups.map(c=>setUp(c,true,500)));if(!alive())return;
@@ -292,6 +350,7 @@ $('levels').innerHTML=LEVELS.map((L,i)=>`<button class="lv" data-i="${i}">${i+1}
 $('levels').onclick=e=>{const b=e.target.closest('.lv');if(!b)return;setQ(+b.dataset.i*PER);results=[];round()};
 $('startBtn').onclick=()=>{setQ(0);results=[];round()};
 $('againBtn').onclick=home;$('homeBtn').onclick=home;
+$('musicBtn').onclick=e=>{e.stopPropagation();musicOn=!musicOn;$('musicBtn').textContent=musicOn?'음악 끄기':'음악 켜기';musicOn?startMusic():stopMusic()};
 $('soundBtn').onclick=()=>{soundOn=!soundOn;$('soundBtn').textContent=soundOn?'소리 끄기':'소리 켜기'};
 document.addEventListener('keydown',e=>{
   if(/^[1-9]$/.test(e.key))pickByNumber(+e.key);
